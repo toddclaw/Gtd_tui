@@ -2183,10 +2183,11 @@ class RecurRule:  # same new fields
 **Problem:** Stored history keeps growing; there's no way to keep only what's active right now.
 
 **Acceptance criteria:**
-- [ ] A command (e.g. `:trim`) removes stored history (logbook / completed / deleted items, undo history), keeping only active tasks, folders, projects and areas
+- [ ] A command (e.g. `:trim`) permanently removes completed and deleted items from the Logbook
+- [ ] The same command clears the undo/redo history, both in memory and the persisted `undo_stack`
+- [ ] Active tasks, folders, projects and areas are untouched
 - [ ] Asks for confirmation first and states what will be removed
 - [ ] A backup is written before trimming
-- [ ] Exact scope of "history" confirmed with the user before implementation
 
 ---
 
