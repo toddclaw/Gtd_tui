@@ -17,6 +17,7 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.theme import Theme
@@ -154,6 +155,19 @@ def _project_deadline_label(project: Project) -> tuple[str, str] | None:
         return (label, "ok")
 
 
+def find_text_matches(text: str, query: str) -> list[tuple[int, int]]:
+    """Return (start, end) spans of every case-insensitive occurrence of query."""
+    if not query:
+        return []
+    haystack, needle = text.lower(), query.lower()
+    spans: list[tuple[int, int]] = []
+    start = haystack.find(needle)
+    while start != -1:
+        spans.append((start, start + len(needle)))
+        start = haystack.find(needle, start + len(needle))
+    return spans
+
+
 class HelpScreen(ModalScreen[None]):
     CSS = """
     HelpScreen {
@@ -166,6 +180,11 @@ class HelpScreen(ModalScreen[None]):
         background: $surface;
         border: solid $primary;
         padding: 1 2;
+    }
+
+    #help-search {
+        width: 66;
+        display: none;
     }
     """
 
@@ -289,7 +308,8 @@ class HelpScreen(ModalScreen[None]):
                [text] optional spell check / capitalization on save (see comments in file)
   Language     {language}  (change: language = "en" in config.toml)
 
-  j / k to scroll  ·  Esc, Enter, or q to close\
+  j / k to scroll  ·  Esc, Enter, or q to close
+  / search, n / N next / previous match\
 """
 
     def compose(self) -> ComposeResult:
@@ -298,12 +318,71 @@ class HelpScreen(ModalScreen[None]):
         text = (raw if raw != "help_text" else self._HELP_TEXT).format(
             language=language
         )
+        self._content = Content.from_markup(text)
+        self._matches: list[tuple[int, int]] = []
+        self._match_idx = 0
         with VerticalScroll(id="help-scroll"):
-            yield Static(text)
+            yield Static(self._content, id="help-text")
+        yield Input(placeholder="/search", id="help-search")
+
+    def _show_matches(self) -> None:
+        """Highlight all matches, emphasise the current one and scroll to it."""
+        content = self._content
+        for i, (start, end) in enumerate(self._matches):
+            style = "black on yellow" if i == self._match_idx else "reverse"
+            content = content.stylize(style, start, end)
+        self.query_one("#help-text", Static).update(content)
+        if self._matches:
+            start = self._matches[self._match_idx][0]
+            # ponytail: line index ignores soft-wrapped lines; fine for help text
+            line = self._content.plain.count("\n", 0, start)
+            self.query_one("#help-scroll", VerticalScroll).scroll_to(
+                y=max(0, line - 3), animate=False
+            )
+
+    def _step_match(self, delta: int) -> None:
+        if self._matches:
+            self._match_idx = (self._match_idx + delta) % len(self._matches)
+            self._show_matches()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        search = self.query_one("#help-search", Input)
+        search.display = False
+        self._matches = find_text_matches(self._content.plain, event.value)
+        self._match_idx = 0
+        self._show_matches()
+        self.query_one("#help-scroll", VerticalScroll).focus()
+
+    def action_cancel(self) -> None:
+        """Esc: close the search box, then clear highlights, then close help."""
+        search = self.query_one("#help-search", Input)
+        if search.display:
+            search.display = False
+            self.query_one("#help-scroll", VerticalScroll).focus()
+        elif self._matches:
+            self._matches = []
+            self._show_matches()
+        else:
+            self.dismiss()
 
     def on_key(self, event: events.Key) -> None:
+        if self.query_one("#help-search", Input).has_focus:
+            return
         scroll = self.query_one("#help-scroll", VerticalScroll)
-        if event.key == "j":
+        if event.key == "slash":
+            event.prevent_default()
+            search = self.query_one("#help-search", Input)
+            search.value = ""
+            search.display = True
+            search.focus()
+        elif event.key == "n":
+            event.prevent_default()
+            self._step_match(1)
+        elif event.key == "N":
+            event.prevent_default()
+            self._step_match(-1)
+        elif event.key == "j":
             scroll.scroll_down()
             event.prevent_default()
         elif event.key == "k":

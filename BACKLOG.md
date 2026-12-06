@@ -2138,16 +2138,16 @@ class RecurRule:  # same new fields
 
 ## Group: Usability and UI improvements
 
-### BACKLOG-104 — `/` search inside the help screen
+### BACKLOG-104 — `/` search inside the help screen ✅ DONE
 
 **Story points:** 3
 
 **Problem:** The `:help` screen is long and has no way to find a key or topic quickly.
 
 **Acceptance criteria:**
-- [ ] `/` in the help screen opens a search prompt; Enter jumps to the first match
-- [ ] `n` / `N` go to the next / previous match
-- [ ] Matches are highlighted; Esc clears the search
+- [x] `/` in the help screen opens a search prompt; Enter jumps to the first match
+- [x] `n` / `N` go to the next / previous match
+- [x] Matches are highlighted; Esc clears the search
 
 ---
 
