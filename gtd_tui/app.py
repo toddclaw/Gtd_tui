@@ -1514,10 +1514,12 @@ class CalendarScreen(ModalScreen["date | None"]):
         self.dismiss(None)
 
 
-_BORDER_COLORS: dict[str, tuple[str, str]] = {
-    "yellow_grey": ("yellow", "bright_black"),
-    "red_grey": ("red", "bright_black"),
-    "green_grey": ("green", "bright_black"),
+# border_style name → (block colour, alternate block colour, modal border hex).
+# Add a new border style here only.
+_BORDER_COLORS: dict[str, tuple[str, str, str]] = {
+    "yellow_grey": ("yellow", "bright_black", "#D4A017"),
+    "red_grey": ("red", "bright_black", "#C0392B"),
+    "green_grey": ("green", "bright_black", "#2E8B57"),
 }
 
 _BLOCK_CHAR = "█"
@@ -1997,7 +1999,7 @@ class ColorBorderStrip(Static, can_focus=False):
         self._border_text = border_text
 
     def render(self) -> RichText:
-        colors = _BORDER_COLORS.get(self._border_style, ("white", "bright_black"))
+        colors = _BORDER_COLORS.get(self._border_style, ("white", "bright_black", ""))
         primary_color = colors[0]
         if self._orientation == "horizontal":
             length = self.size.width or 80
@@ -2867,17 +2869,11 @@ class GtdApp(App[None]):
             )
             variables.update(custom.to_color_system().generate())
         # $gtd-modal-border: modal/picker border color follows border_style when set to a
-        # named color scheme (red_grey/yellow_grey), otherwise falls back to $primary.
-        _BORDER_STYLE_COLORS: dict[str, str] = {
-            "red_grey": "#C0392B",
-            "yellow_grey": "#D4A017",
-            "green_grey": "#2E8B57",
-        }
-        border_style = self._config.effective_border_style
-        modal_border = _BORDER_STYLE_COLORS.get(
-            border_style, variables.get("primary", "#0178D4")
+        # named color scheme (see _BORDER_COLORS), otherwise falls back to $primary.
+        scheme = _BORDER_COLORS.get(self._config.effective_border_style)
+        variables["gtd-modal-border"] = (
+            scheme[2] if scheme else variables.get("primary", "#0178D4")
         )
-        variables["gtd-modal-border"] = modal_border
         return variables
 
     def _compose_main_content(self) -> ComposeResult:
