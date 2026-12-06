@@ -2138,16 +2138,16 @@ class RecurRule:  # same new fields
 
 ## Group: Usability and UI improvements
 
-### BACKLOG-104 — `/` search inside the help screen
+### BACKLOG-104 — `/` search inside the help screen ✅ DONE
 
 **Story points:** 3
 
 **Problem:** The `:help` screen is long and has no way to find a key or topic quickly.
 
 **Acceptance criteria:**
-- [ ] `/` in the help screen opens a search prompt; Enter jumps to the first match
-- [ ] `n` / `N` go to the next / previous match
-- [ ] Matches are highlighted; Esc clears the search
+- [x] `/` in the help screen opens a search prompt; Enter jumps to the first match
+- [x] `n` / `N` go to the next / previous match
+- [x] Matches are highlighted; Esc clears the search
 
 ---
 
@@ -2217,29 +2217,29 @@ class RecurRule:  # same new fields
 
 ---
 
-### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists
+### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists ✅ DONE
 
 **Story points:** 3
 
 **Problem:** After `t` or adding a date in the editor, the task in its folder shows no sign it is scheduled for today (or another date), so the display looks unchanged.
 
 **Acceptance criteria:**
-- [ ] Tasks scheduled for today show a "today" indicator in their folder list
-- [ ] Tasks scheduled for another date show that date (short form)
-- [ ] The indicator updates immediately after `t`, `s`, or saving an edit
+- [x] Tasks scheduled for today (or overdue) show a yellow `★` before the title in their folder list
+- [x] Tasks scheduled for another date show that date (dim, relative: "Wednesday", "Mar 16")
+- [x] The indicator updates immediately after `t`, `s`, or saving an edit (Inbox, Anytime, Someday, user folders, tags, projects)
 
 ---
 
-### BACKLOG-111 — Sort and show origin of "Also Due" items in Today
+### BACKLOG-111 — Sort and show origin of "Also Due" items in Today ✅ DONE
 
 **Story points:** 8
 
 **Problem:** "Also Due" items in Today can't be reordered and don't show which folder they come from.
 
 **Acceptance criteria:**
-- [ ] Each "Also Due" item shows its source folder/project
-- [ ] "Also Due" items can be reordered (same keys as normal reordering) into a priority order for today
-- [ ] The today ordering persists without changing the task's position in its own folder
+- [x] Each "Also Due" item shows its source folder/project (dimmed at end of row: `Folder › Project`)
+- [x] "Also Due" items can be reordered (same keys as normal reordering) into a priority order for today — Today is now one merged list (J/K, visual-mode block moves, `o`/`O` anchor on any row)
+- [x] The today ordering persists without changing the task's position in its own folder (`Task.today_position`; cleared when the task is rescheduled)
 
 ---
 

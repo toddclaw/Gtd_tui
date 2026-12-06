@@ -17,6 +17,7 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.theme import Theme
@@ -86,6 +87,7 @@ from gtd_tui.gtd.operations import (
     move_task_up,
     move_to_today,
     move_to_waiting_on,
+    move_today_block,
     parse_repeat_input,
     project_progress,
     project_tasks,
@@ -96,6 +98,7 @@ from gtd_tui.gtd.operations import (
     rename_folder,
     rename_project,
     resolve_expired_snoozes,
+    schedule_status,
     schedule_task,
     search_tasks,
     set_deadline,
@@ -152,6 +155,26 @@ def _project_deadline_label(project: Project) -> tuple[str, str] | None:
         return (label, "ok")
 
 
+def find_text_matches(text: str, query: str) -> list[tuple[int, int]]:
+    """Return (start, end) spans of every case-insensitive occurrence of query."""
+    if not query:
+        return []
+    haystack, needle = text.lower(), query.lower()
+    spans: list[tuple[int, int]] = []
+    start = haystack.find(needle)
+    while start != -1:
+        spans.append((start, start + len(needle)))
+        start = haystack.find(needle, start + len(needle))
+    return spans
+
+
+def visual_row(text: str, offset: int, width: int) -> int:
+    """Row on screen of character `offset` once `text` is wrapped to `width`."""
+    *before, current = text[:offset].split("\n")
+    rows = sum(len(Content(line).wrap(width)) for line in before)
+    return rows + len(Content(current + "x").wrap(width)) - 1
+
+
 class HelpScreen(ModalScreen[None]):
     CSS = """
     HelpScreen {
@@ -165,142 +188,82 @@ class HelpScreen(ModalScreen[None]):
         border: solid $primary;
         padding: 1 2;
     }
+
+    #help-search {
+        width: 66;
+        display: none;
+    }
     """
-
-    _HELP_TEXT = """\
-[bold]Navigation[/bold]
-  j / k        Move cursor down / up
-  H / M / L    Jump to top / middle / bottom of list
-  g g          Jump to top of list
-  G            Jump to bottom of list
-  Ctrl+d       Half-page down
-  Ctrl+u       Half-page up
-  h / l        Focus sidebar / task list (or split pane when split view is active)
-  \\           Toggle split view (right-side task detail pane)
-  i            Jump to Inbox
-  0            Jump to sidebar item 0 (Inbox) — use h then j/k for other views
-
-[bold]Task Actions[/bold]
-  Enter        Open task detail / edit
-  o            Add new task after selected
-  O            Add new task before selected
-  x / Space    Complete selected task
-  d            Delete selected task (also loads cut register — p/P to paste/move)
-  r            Quick-rename selected task (inline, without opening detail)
-  s            Schedule selected task (supports today, +3d, tomorrow, next monday, someday)
-  m            Move / assign / tag — opens picker (folder → move, project → assign, tag → add)
-  J / K        Move selected task down / up
-  w            Move task to Waiting On  (Today view)
-  t            Move to Today (Waiting On / Inbox) or schedule for today (user folders)
-  y            Yank task to clipboard AND to internal register
-  p / P        If cut register non-empty: move cut task(s) below / above cursor
-               Otherwise: paste a duplicate of yanked task below / above current position
-  z            Snooze selected task (hide from smart views until timer expires)
-  Ctrl+I       Import tasks from a Markdown checkbox (.md) file
-  u            Undo last action
-  Ctrl+R       Redo last undone action
-  /            Global search  (plain → auto-detect regex; //pat → case-sensitive regex)
-  n / N        Next / previous search match
-  W            Weekly review (tasks completed in past 7 days)
-  ?            Open this help screen
-  5j / 3k      Count prefix: repeat any motion or J/K N times (e.g. 5j moves down 5)
-  Dividers     Create a task titled - or = to insert a visual divider line
-
-[bold]VISUAL Mode  (press v to enter)[/bold]
-  v            Enter VISUAL mode — anchor selection at cursor
-  j / k        Extend selection down / up
-  H / M / L    Jump to top / middle / bottom of list (extends selection)
-  x / Space    Complete all selected tasks
-  d            Delete all selected tasks (also loads cut register — p/P to paste/move)
-  s            Schedule all selected tasks
-  m            Move / assign / tag all selected tasks (same picker as NORMAL mode)
-  w            Move all selected tasks to Waiting On
-  t            Move to Today (Waiting On / Inbox) or schedule for today (user folders)
-  y            Yank all selected tasks to clipboard (title + notes, blank line between)
-  z            Snooze all selected tasks (same snooze picker as NORMAL mode)
-  J / K        Move selected block down / up
-  u            Undo last bulk action (exits VISUAL mode)
-  Esc          Cancel selection and return to NORMAL mode
-
-[bold]Task Detail View (opened with Enter)[/bold]
-  j / k        Move to next / previous field
-  i / a        Enter INSERT mode at / after cursor
-  o / O        Edit field from end / start (single-line)
-              or open new line below / above (notes)
-  Enter        Confirm and advance to next field
-  i / a / o    On notes (read view): switch to edit mode (INSERT)
-  Esc          In notes edit mode: return to Markdown read view
-  Ctrl+E       Open notes field in $EDITOR (nano if unset) — notes edit mode must be active
-  Esc          Save and close
-  Deadline     Hard due date — [bold red]red[/bold red] if overdue, [yellow]yellow[/yellow] if ≤3 days
-  y            Yank current line to clipboard and internal register
-  p / P        Paste register after / before cursor (or below / above in notes)
-  J            Join current line with the next (multiline notes only)
-  Ctrl+V       Paste clipboard into text field at cursor (INSERT mode)
-
-[bold]Sidebar Actions (sidebar focused)[/bold]
-  H / M / L    Jump to top / middle / bottom of sidebar
-  g g          Jump to top of sidebar
-  G            Jump to bottom of sidebar
-  o / O        Create new folder after / before selected
-  A            Create new Area of responsibility
-  r            Rename selected folder / project / area (pre-fills current name)
-  d            Delete selected folder or project
-  J / K        Reorder selected folder, project, or tag (area-scoped for folders/projects)
-  m            Assign selected folder or project to an Area
-  Enter        Collapse / expand Area (when on an Area header)
-  ?            Open help screen
-
-[bold]Projects (sidebar focused)[/bold]
-  N            Create new project (works from anywhere in the sidebar)
-  d            Delete selected project; if it has tasks prompts:
-               [d]elete all tasks  [k]eep tasks unlinked  [Esc] cancel
-  Enter / l    Open project sub-task list
-
-[bold]INSERT Mode (task creation o/O)[/bold]
-  Esc          Return to COMMAND mode (2nd Esc saves and exits)
-  Enter        Save and exit
-  Ctrl+c       Cancel without saving  (blank title also cancels)
-
-[bold]Renames (r on task / folder / project / area)[/bold]
-  Esc          Same as o/O: 1st Esc → COMMAND mode, 2nd Esc → save and exit
-  Enter        Save and exit
-  Ctrl+c       Cancel without saving
-
-[bold]Commands  (type : then the command)[/bold]
-  :help / :h   Show this help screen
-
-[bold]CLI[/bold]
-  gtd-tui -s                          Print today's tasks to stdout and exit
-  gtd-tui --export [json|txt|csv|md]  Export all tasks to stdout (or --output FILE)
-  gtd-tui --import FILE               Import from a JSON export or .md checkbox list
-  gtd-tui --encrypt / --decrypt       Encrypt or decrypt the data file with a password
-  gtd-tui --backup-now                Create a one-shot backup of the data file and exit
-
-[bold]General[/bold]
-  Ctrl+I       Import tasks from a Markdown checkbox (.md) file
-  q            Quit
-  Ctrl+Z       Suspend to background (resume with fg)
-  Data         ~/.local/share/gtd_tui/data.json
-  Config       ~/.config/gtd_tui/config.toml — [backup] rotating copies of data.json;
-               [text] optional spell check / capitalization on save (see comments in file)
-  Language     {language}  (change: language = "en" in config.toml)
-
-  j / k to scroll  ·  Esc, Enter, or q to close\
-"""
 
     def compose(self) -> ComposeResult:
         language = self.app._config.language  # type: ignore[attr-defined]
-        raw = t("help_text")
-        text = (raw if raw != "help_text" else self._HELP_TEXT).format(
-            language=language
-        )
+        # Source of truth: "help_text" in gtd_tui/i18n/locales/en.json (+ locales).
+        text = t("help_text").format(language=language)
+        self._content = Content.from_markup(text)
+        self._matches: list[tuple[int, int]] = []
+        self._match_idx = 0
         with VerticalScroll(id="help-scroll"):
-            yield Static(text)
+            yield Static(self._content, id="help-text")
+        yield Input(placeholder="/search", id="help-search")
+
+    def _show_matches(self) -> None:
+        """Highlight all matches, emphasise the current one and scroll to it."""
+        content = self._content
+        for i, (start, end) in enumerate(self._matches):
+            style = "black on yellow" if i == self._match_idx else "reverse"
+            content = content.stylize(style, start, end)
+        self.query_one("#help-text", Static).update(content)
+        if self._matches:
+            start = self._matches[self._match_idx][0]
+            width = self.query_one("#help-text", Static).content_region.width
+            row = visual_row(self._content.plain, start, max(width, 1))
+            self.query_one("#help-scroll", VerticalScroll).scroll_to(
+                y=max(0, row - 3), animate=False
+            )
+
+    def _step_match(self, delta: int) -> None:
+        if self._matches:
+            self._match_idx = (self._match_idx + delta) % len(self._matches)
+            self._show_matches()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        search = self.query_one("#help-search", Input)
+        search.display = False
+        self._matches = find_text_matches(self._content.plain, event.value)
+        self._match_idx = 0
+        self._show_matches()
+        self.query_one("#help-scroll", VerticalScroll).focus()
+
+    def action_cancel(self) -> None:
+        """Esc: close the search box, then clear highlights, then close help."""
+        search = self.query_one("#help-search", Input)
+        if search.display:
+            search.display = False
+            self.query_one("#help-scroll", VerticalScroll).focus()
+        elif self._matches:
+            self._matches = []
+            self._show_matches()
+        else:
+            self.dismiss()
 
     def on_key(self, event: events.Key) -> None:
+        if self.query_one("#help-search", Input).has_focus:
+            return
         scroll = self.query_one("#help-scroll", VerticalScroll)
-        if event.key == "j":
+        if event.key == "slash":
+            event.prevent_default()
+            search = self.query_one("#help-search", Input)
+            search.value = ""
+            search.display = True
+            search.focus()
+        elif event.key == "n":
+            event.prevent_default()
+            self._step_match(1)
+        elif event.key == "N":
+            event.prevent_default()
+            self._step_match(-1)
+        elif event.key == "j":
             scroll.scroll_down()
             event.prevent_default()
         elif event.key == "k":
@@ -3240,41 +3203,22 @@ class GtdApp(App[None]):
             empty_hint.remove_class("hidden")
 
     def _render_today_view(self, list_view: ListView) -> None:
+        # One merged priority list: today-folder tasks and tasks from other
+        # folders that are due today, all reorderable with J/K.
         all_today = today_tasks(self._all_tasks)
-        # Split into today-folder tasks (sortable/reorderable) and tasks from
-        # other folders that surface here because they have no scheduled date.
-        today_only = [t for t in all_today if t.folder_id == "today"]
-        other = [t for t in all_today if t.folder_id != "today"]
-
         self.query_one("#header", Label).update(f"{t('today')} ({len(all_today)})")
+        self._render_simple_list(list_view, all_today, self._today_row_label)
 
-        # Placeholder row only applies in the today-folder section.
-        ph_at: int | None = None
-        if self._show_placeholder:
-            ph_at = self._placeholder_insert_idx(today_only)
-
-        for i, task in enumerate(today_only):
-            if ph_at == i:
-                self._placeholder_list_idx = len(self._list_entries)
-                self._list_entries.append(None)
-                list_view.append(ListItem(Label(" "), classes="placeholder"))
-            self._list_entries.append(task)
-            list_view.append(ListItem(Label(self._task_label(task))))
-
-        if ph_at == len(today_only):
-            self._placeholder_list_idx = len(self._list_entries)
-            self._list_entries.append(None)
-            list_view.append(ListItem(Label(" "), classes="placeholder"))
-
-        if other:
-            self._list_entries.append(None)
-            list_view.append(ListItem(Label("── Also Due ──")))
-            for task in other:
-                self._list_entries.append(task)
-                folder_label = self._view_label(task.folder_id)
-                # Use \[ to prevent Rich from parsing [FolderName] as a style tag.
-                label = f"\\[{markup_escape(folder_label)}] {self._task_label(task)}"
-                list_view.append(ListItem(Label(label)))
+    def _today_row_label(self, task: Task) -> str:
+        """Task label plus a dimmed origin (Folder › Project) for other folders."""
+        label = self._task_label(task)
+        if task.folder_id == "today":
+            return label
+        origin = self._view_label(task.folder_id)
+        project = next((p for p in self._all_projects if p.id == task.project_id), None)
+        if project is not None:
+            origin = f"{origin} › {project.title}"
+        return f"{label}  [dim]{markup_escape(origin)}[/dim]"
 
     def _render_upcoming_view(self, list_view: ListView) -> None:
         tasks = upcoming_tasks(self._all_tasks)
@@ -3324,6 +3268,16 @@ class GtdApp(App[None]):
                 ListItem(Label(f"{self._task_label(task)}  {date_str}{folder_hint}"))
             )
 
+    def _folder_row_label(self, task: Task) -> str:
+        """Task label with a scheduled indicator: ★ for today, dim date if later."""
+        label = self._task_label(task)
+        status = None if is_divider_task(task) else schedule_status(task)
+        if status is None:
+            return label
+        if status[1] == "today":
+            return f"[yellow]★[/yellow] {label}"
+        return f"{label}  [dim]{markup_escape(status[0])}[/dim]"
+
     def _render_simple_list(self, list_view: ListView, tasks: list[Task], label_fn) -> None:  # type: ignore[type-arg]
         """Render a flat ordered task list with placeholder support."""
         ph_at: int | None = None
@@ -3360,17 +3314,17 @@ class GtdApp(App[None]):
     def _render_inbox_view(self, list_view: ListView) -> None:
         tasks = inbox_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('inbox')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_anytime_view(self, list_view: ListView) -> None:
         tasks = anytime_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('anytime')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_someday_view(self, list_view: ListView) -> None:
         tasks = someday_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('someday')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_reference_view(self, list_view: ListView) -> None:
         tasks = reference_tasks(self._all_tasks)
@@ -3403,14 +3357,14 @@ class GtdApp(App[None]):
         label = self._view_label(folder_id)
         tasks = folder_tasks(self._all_tasks, folder_id)
         self.query_one("#header", Label).update(f"{label} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_tag_view(self, list_view: ListView, tag_name: str) -> None:
         tasks = tasks_with_tag(self._all_tasks, tag_name)
         self.query_one("#header", Label).update(
             f"{markup_escape(tag_name)} ({len(tasks)})"
         )
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_project_view(self, list_view: ListView, project_id: str) -> None:
         project = next((p for p in self._all_projects if p.id == project_id), None)
@@ -3424,7 +3378,7 @@ class GtdApp(App[None]):
         tasks = project_tasks_including_completed(self._all_tasks, project_id)
 
         def _project_task_label(task: Task) -> str:
-            base = self._task_label(task)
+            base = self._folder_row_label(task)
             return f"[strike]{base}[/strike]" if task.is_complete else base
 
         self._render_simple_list(list_view, tasks, _project_task_label)
@@ -4155,9 +4109,10 @@ class GtdApp(App[None]):
             return
         task = self._get_selected_task()
         # Anchor on tasks that actually live in the current view.  Today is a
-        # smart view so only today-folder tasks are reorderable; in all other
-        # views every listed task belongs to that folder.
-        if task is not None and task.folder_id == self._current_view:
+        # merged list, so any task shown there can anchor the insert.
+        if task is not None and (
+            task.folder_id == self._current_view or self._current_view == "today"
+        ):
             self._pending_anchor_id = task.id
         else:
             self._pending_anchor_id = ""
@@ -5422,7 +5377,10 @@ class GtdApp(App[None]):
         anchor_id = _anchor_entry.id if _anchor_entry is not None else None
         selected_ids = {t.id for t in tasks}
         self._push_undo()
-        self._all_tasks = move_block_down(self._all_tasks, selected_ids)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, selected_ids, 1)
+        else:
+            self._all_tasks = move_block_down(self._all_tasks, selected_ids)
         self._save()
         self._refresh_list()
         self.call_after_refresh(
@@ -5442,7 +5400,10 @@ class GtdApp(App[None]):
         anchor_id = _anchor_entry.id if _anchor_entry is not None else None
         selected_ids = {t.id for t in tasks}
         self._push_undo()
-        self._all_tasks = move_block_up(self._all_tasks, selected_ids)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, selected_ids, -1)
+        else:
+            self._all_tasks = move_block_up(self._all_tasks, selected_ids)
         self._save()
         self._refresh_list()
         self.call_after_refresh(
@@ -6058,7 +6019,10 @@ class GtdApp(App[None]):
         if not self._can_reorder(task):
             return
         self._push_undo()
-        self._all_tasks = move_task_up(self._all_tasks, task.id)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, {task.id}, -1)
+        else:
+            self._all_tasks = move_task_up(self._all_tasks, task.id)
         self._save()
         self._refresh_list(select_task_id=task.id)
 
@@ -6069,7 +6033,10 @@ class GtdApp(App[None]):
         if not self._can_reorder(task):
             return
         self._push_undo()
-        self._all_tasks = move_task_down(self._all_tasks, task.id)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, {task.id}, 1)
+        else:
+            self._all_tasks = move_task_down(self._all_tasks, task.id)
         self._save()
         self._refresh_list(select_task_id=task.id)
 
@@ -6077,10 +6044,6 @@ class GtdApp(App[None]):
         """Return True when J/K reordering makes sense for the selected task."""
         # Upcoming is date-sorted — no manual reordering.
         if self._current_view == "upcoming":
-            return False
-        # In Today view, only today-folder tasks are positionally ordered;
-        # tasks in the "Also Due" section belong to other folders.
-        if self._current_view == "today" and task.folder_id != "today":
             return False
         return True
 

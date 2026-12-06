@@ -77,6 +77,9 @@ class Task:
     tags: list[str] = field(default_factory=list)
     project_id: Optional[str] = None
     snoozed_until: Optional[datetime] = None
+    # Rank in the Today view for tasks from other folders (BACKLOG-111).
+    # Today-folder tasks rank by `position`; both share one ordering space.
+    today_position: Optional[int] = None
 
     @property
     def is_complete(self) -> bool:

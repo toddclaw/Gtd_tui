@@ -37,6 +37,15 @@ def add_task(
     return [new_task] + tasks
 
 
+def _shift_today_ranks(tasks: list[Task], from_rank: int) -> None:
+    """Open a gap at from_rank in the merged Today ordering."""
+    for task in tasks:
+        if task.folder_id == "today" and task.position >= from_rank:
+            task.position += 1
+        elif task.today_position is not None and task.today_position >= from_rank:
+            task.today_position += 1
+
+
 def insert_task_after(
     tasks: list[Task],
     anchor_id: str,
@@ -49,14 +58,11 @@ def insert_task_after(
     The anchor must be a task in the 'today' folder; falls back to add_task
     when anchor_id is not found in that folder.
     """
-    today_only = _today_folder_active(tasks)
-    anchor = next((t for t in today_only if t.id == anchor_id), None)
+    anchor = next((t for t in today_tasks(tasks) if t.id == anchor_id), None)
     if anchor is None:
         return add_task(tasks, title, notes, task_id)
-    insert_pos = anchor.position + 1
-    for task in tasks:
-        if task.folder_id == "today" and task.position >= insert_pos:
-            task.position += 1
+    insert_pos = _today_rank(anchor) + 1
+    _shift_today_ranks(tasks, insert_pos)
     kwargs = {
         "title": title,
         "notes": notes,
@@ -82,14 +88,11 @@ def insert_task_before(
     The anchor must be a task in the 'today' folder; falls back to add_task
     when anchor_id is not found in that folder.
     """
-    today_only = _today_folder_active(tasks)
-    anchor = next((t for t in today_only if t.id == anchor_id), None)
+    anchor = next((t for t in today_tasks(tasks) if t.id == anchor_id), None)
     if anchor is None:
         return add_task(tasks, title, notes, task_id)
-    insert_pos = anchor.position
-    for task in tasks:
-        if task.folder_id == "today" and task.position >= insert_pos:
-            task.position += 1
+    insert_pos = _today_rank(anchor)
+    _shift_today_ranks(tasks, insert_pos)
     kwargs = {
         "title": title,
         "notes": notes,
@@ -203,6 +206,7 @@ def schedule_task(tasks: list[Task], task_id: str, scheduled_date: date) -> list
     for task in tasks:
         if task.id == task_id:
             task.scheduled_date = scheduled_date
+            task.today_position = None
     return tasks
 
 
@@ -228,6 +232,22 @@ def clear_deadline(tasks: list[Task], task_id: str) -> list[Task]:
         if task.id == task_id:
             task.deadline = None
     return tasks
+
+
+def schedule_status(task: Task, as_of: date | None = None) -> tuple[str, str] | None:
+    """Return (display_text, status) for a task's scheduled date, or None.
+
+    status is 'today' for dates on or before today (text "today"), else
+    'future' with a relative date such as "Wednesday" or "Mar 16".
+    """
+    if task.scheduled_date is None:
+        return None
+    from gtd_tui.gtd.dates import format_date_relative
+
+    ref = as_of or date.today()
+    if task.scheduled_date <= ref:
+        return ("today", "today")
+    return (format_date_relative(task.scheduled_date, today=ref), "future")
 
 
 def deadline_status(task: Task, as_of: date | None = None) -> tuple[str, str] | None:
@@ -268,8 +288,10 @@ def today_tasks(
 
     Snoozed tasks are excluded regardless of their folder.
 
-    Sort order: 'today'-folder tasks first (by position), then dated tasks
-    from other folders by (scheduled_date, folder_id, position).
+    Sort order: one merged priority list.  'today'-folder tasks rank by
+    position and other-folder tasks by today_position; tasks from other
+    folders that have never been ranked follow, by
+    (scheduled_date, folder_id, position).
     """
     ref = as_of or date.today()
     today_home: list[Task] = []
@@ -285,9 +307,46 @@ def today_tasks(
         else:
             if t.scheduled_date is not None and t.scheduled_date <= ref:
                 dated_other.append(t)
-    today_home.sort(key=lambda t: t.position)
     dated_other.sort(key=lambda t: (t.scheduled_date, t.folder_id, t.position))
-    return today_home + dated_other
+    ranked = today_home + [t for t in dated_other if t.today_position is not None]
+    ranked.sort(key=_today_rank)
+    return ranked + [t for t in dated_other if t.today_position is None]
+
+
+def _today_rank(task: Task) -> int:
+    if task.folder_id == "today":
+        return task.position
+    return task.today_position if task.today_position is not None else 0
+
+
+def _set_today_rank(task: Task, rank: int) -> None:
+    if task.folder_id == "today":
+        task.position = rank
+    else:
+        task.today_position = rank
+
+
+def move_today_block(tasks: list[Task], task_ids: set[str], delta: int) -> list[Task]:
+    """Move tasks one step up (delta=-1) or down (delta=1) in the Today view.
+
+    The selected tasks move as a unit past their neighbour; every visible
+    Today task is then re-ranked so the merged order is persisted.  Tasks
+    from other folders stay in their folder.  No-op at either edge.
+    """
+    view = today_tasks(tasks)
+    idxs = [i for i, t in enumerate(view) if t.id in task_ids]
+    if not idxs:
+        return tasks
+    lo, hi = idxs[0], idxs[-1]
+    if delta < 0 and lo > 0:
+        view.insert(hi, view.pop(lo - 1))
+    elif delta > 0 and hi < len(view) - 1:
+        view.insert(lo, view.pop(hi + 1))
+    else:
+        return tasks
+    for rank, task in enumerate(view):
+        _set_today_rank(task, rank)
+    return tasks
 
 
 def upcoming_tasks(
