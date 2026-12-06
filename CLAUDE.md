@@ -263,6 +263,7 @@ The UI **must** support vi-style navigation and editing throughout. This is a fi
 | `G` | Jump to bottom of list |
 | `Ctrl-d` / `Ctrl-u` | Half-page down / up |
 | `h` / `l` | Navigate left/right (e.g. between sidebar and task list) |
+| Arrow keys | Same as `h`/`j`/`k`/`l` everywhere except text fields (one global binding: `GtdApp.action_arrow_as_vim`) — handle the vi key, never the arrow |
 
 **Actions (NORMAL mode):**
 
@@ -517,6 +518,11 @@ Append-only log of pitfalls hit during real work. Read before starting; add to i
 - **2026-12-06 — Environment setup.** Bare `python` may not exist; use `uv sync --all-extras` then `.venv/bin/python -m pytest`. `uv sync` can rewrite `uv.lock` — revert it unless a dependency change is intended.
 - **2026-12-06 — Pilot tests that set `app._current_view` directly** need `await pilot.pause()` *before* the assignment (the app must finish mounting), then `app._refresh_list()` and another pause.
 - **2026-12-06 — Changing a smart view's ordering touches inserts too.** Today ordering lives in `today_tasks()`; `insert_task_after/before` and `move_today_block` must use the same rank (`_today_rank`) or `o`/`O` and `J`/`K` disagree.
+- **2026-12-06 — Arrow keys route through one place.** `GtdApp.action_arrow_as_vim` (priority binding) re-posts arrows as `h`/`j`/`k`/`l` unless an `Input`/`VimInput` has focus (`SkipAction`). New screens should handle the vi keys only; a widget that relied on native arrows (e.g. a bare `ListView`) needs explicit `j`/`k` handling or its arrows stop working.
+- **2026-12-06 — Adding help lines across locales.** All locale `help_text` values share line structure, so insert new lines at the same line index in every locale (insert from the highest index down). The sync test catches mistakes.
+- **2026-12-06 — New pop-up screens need an arrow-key test.** `tests/app/test_arrow_keys_all_screens.py` fails until every `ModalScreen` in `gtd_tui/app.py` is in `CASES` (driven with Down/Up) or `EXEMPT` (with a reason).
+- **2026-12-06 — Border styles live in one table.** `_BORDER_COLORS` in `gtd_tui/app.py` holds block colours and the modal hex for each `border_style`; add new styles only there (and to the config comments).
+- **2026-12-06 — CI runs on every PR**, including stacked PRs that target a feature branch, so stacked work is checked before its base merges.
 
 ## Key Files Reference
 
@@ -548,7 +554,7 @@ See [BACKLOG.md](BACKLOG.md) for the full feature backlog.
 
 - **Before editing:** Follow [Before starting work (branch sanity)](#before-starting-work-branch-sanity) — confirm `git branch --show-current`, `git fetch` + `git pull` on the correct branch (especially for release/PR-specific work). Do not assume the workspace is on the right branch.
 - **After substantive work:** Follow [Closing a body of work](#closing-a-body-of-work-reflection-and-follow-up) — reflect, propose a few improvements, let the user pick one to implement next (do not auto-implement suggestions without their choice).
-- BACKLOG-1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 30, 31, 32, 33, 45, 53, 54, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 78, 81, 82, 100, 101, 102, 103, 104, 110, 111 are **complete**. BACKLOG-23 is pending. The full project structure exists (`pyproject.toml`, `gtd_tui/`, `tests/`). When implementing new features, extend the existing codebase rather than scaffolding from scratch.
+- BACKLOG-1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 30, 31, 32, 33, 45, 53, 54, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 78, 81, 82, 100, 101, 102, 103, 104, 105, 106, 110, 111, 113, 114, 115 are **complete**. BACKLOG-23 is pending. The full project structure exists (`pyproject.toml`, `gtd_tui/`, `tests/`). When implementing new features, extend the existing codebase rather than scaffolding from scratch.
 - **TDD is required.** Write tests before or alongside every feature. Do not implement logic without a corresponding test.
 - Always run `pytest` (or suggest it) after adding/modifying Python source files.
 - Prefer **minimal, focused changes** — avoid adding speculative abstractions before the design stabilizes.

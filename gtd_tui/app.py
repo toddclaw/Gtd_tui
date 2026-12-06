@@ -14,6 +14,7 @@ import pyperclip
 from rich.markup import escape as markup_escape
 from rich.text import Text as RichText
 from textual import events
+from textual.actions import SkipAction
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -269,6 +270,10 @@ class HelpScreen(ModalScreen[None]):
         elif event.key == "k":
             scroll.scroll_up()
             event.prevent_default()
+        elif event.key in ("H", "M", "L"):
+            event.prevent_default()
+            fraction = {"H": 0, "M": 0.5, "L": 1}[event.key]
+            scroll.scroll_to(y=int(scroll.max_scroll_y * fraction), animate=False)
         elif event.key in ("escape", "q", "enter"):
             self.dismiss()
 
@@ -1509,9 +1514,12 @@ class CalendarScreen(ModalScreen["date | None"]):
         self.dismiss(None)
 
 
-_BORDER_COLORS: dict[str, tuple[str, str]] = {
-    "yellow_grey": ("yellow", "bright_black"),
-    "red_grey": ("red", "bright_black"),
+# border_style name → (block colour, alternate block colour, modal border hex).
+# Add a new border style here only.
+_BORDER_COLORS: dict[str, tuple[str, str, str]] = {
+    "yellow_grey": ("yellow", "bright_black", "#D4A017"),
+    "red_grey": ("red", "bright_black", "#C0392B"),
+    "green_grey": ("green", "bright_black", "#2E8B57"),
 }
 
 _BLOCK_CHAR = "█"
@@ -1991,7 +1999,7 @@ class ColorBorderStrip(Static, can_focus=False):
         self._border_text = border_text
 
     def render(self) -> RichText:
-        colors = _BORDER_COLORS.get(self._border_style, ("white", "bright_black"))
+        colors = _BORDER_COLORS.get(self._border_style, ("white", "bright_black", ""))
         primary_color = colors[0]
         if self._orientation == "horizontal":
             length = self.size.width or 80
@@ -2444,7 +2452,14 @@ class ImportMdScreen(ModalScreen["tuple[list[Task], str] | None"]):
         return "inbox"
 
     def on_key(self, event: events.Key) -> None:
-        if event.key == "enter":
+        lv = self.query_one("#import-md-folder-list", ListView)
+        if event.key in ("j", "k") and lv.has_focus:
+            event.prevent_default()
+            if event.key == "j":
+                lv.action_cursor_down()
+            else:
+                lv.action_cursor_up()
+        elif event.key == "enter":
             self._confirm()
         elif event.key == "tab":
             # Cycle focus: path input → folder list → path input
@@ -2481,6 +2496,11 @@ class GtdApp(App[None]):
 
     BINDINGS = [
         Binding("escape", "cancel_insert_mode", priority=True, show=False),
+        # BACKLOG-115: arrows act as h/j/k/l everywhere except text fields.
+        Binding("left", "arrow_as_vim('h')", priority=True, show=False),
+        Binding("down", "arrow_as_vim('j')", priority=True, show=False),
+        Binding("up", "arrow_as_vim('k')", priority=True, show=False),
+        Binding("right", "arrow_as_vim('l')", priority=True, show=False),
         Binding("ctrl+c", "cancel_task_input", priority=True, show=False),
         Binding("backslash", "toggle_split_view", show=False),
         Binding("ctrl+i", "import_md", priority=True, show=False),
@@ -2849,16 +2869,11 @@ class GtdApp(App[None]):
             )
             variables.update(custom.to_color_system().generate())
         # $gtd-modal-border: modal/picker border color follows border_style when set to a
-        # named color scheme (red_grey/yellow_grey), otherwise falls back to $primary.
-        _BORDER_STYLE_COLORS: dict[str, str] = {
-            "red_grey": "#C0392B",
-            "yellow_grey": "#D4A017",
-        }
-        border_style = self._config.border_style
-        modal_border = _BORDER_STYLE_COLORS.get(
-            border_style, variables.get("primary", "#0178D4")
+        # named color scheme (see _BORDER_COLORS), otherwise falls back to $primary.
+        scheme = _BORDER_COLORS.get(self._config.effective_border_style)
+        variables["gtd-modal-border"] = (
+            scheme[2] if scheme else variables.get("primary", "#0178D4")
         )
-        variables["gtd-modal-border"] = modal_border
         return variables
 
     def _compose_main_content(self) -> ComposeResult:
@@ -2880,7 +2895,7 @@ class GtdApp(App[None]):
         yield Label(t("mode_normal"), id="status")
 
     def compose(self) -> ComposeResult:
-        border = self._config.border_style
+        border = self._config.effective_border_style
         bsize = self._config.border_block_size
         btext = self._config.border_text
         if border == "none":
@@ -3786,6 +3801,9 @@ class GtdApp(App[None]):
         elif event.key == "i":
             event.prevent_default()
             self._jump_to_view_id("inbox")
+        elif event.key == "t":
+            event.prevent_default()
+            self._jump_to_view_id("today")
         elif event.key.isdigit():
             event.prevent_default()
             self._jump_to_view(int(event.key))
@@ -4142,6 +4160,12 @@ class GtdApp(App[None]):
         vim.focus()
         self._update_status()
         self._refresh_list()  # show the placeholder row immediately
+
+    def action_arrow_as_vim(self, key: str) -> None:
+        """Re-dispatch an arrow key as its vi equivalent, unless editing text."""
+        if isinstance(self.focused, (Input, VimInput)):
+            raise SkipAction()
+        self.post_message(events.Key(key, key))
 
     def action_cancel_insert_mode(self) -> None:
         """Priority Esc handler: 2nd Esc=save during task creation; else cancel/close."""

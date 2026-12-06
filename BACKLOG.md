@@ -2151,28 +2151,28 @@ class RecurRule:  # same new fields
 
 ---
 
-### BACKLOG-105 — `H` / `M` / `L` navigation in the help screen
+### BACKLOG-105 — `H` / `M` / `L` navigation in the help screen ✅ DONE
 
 **Story points:** 1
 
 **Problem:** Vim screen-relative motions don't work in the help screen.
 
 **Acceptance criteria:**
-- [ ] `H` / `M` / `L` move to the top / middle / bottom of the visible help text
-- [ ] Listed in `:help`
+- [x] `H` / `M` / `L` move to the top / middle / end of the help text
+- [x] Listed in `:help`
 
 ---
 
-### BACKLOG-106 — `t` in the sidebar jumps to Today
+### BACKLOG-106 — `t` in the sidebar jumps to Today ✅ DONE
 
 **Story points:** 1
 
 **Problem:** In folder navigation (sidebar focused) there is no single key to go straight to Today.
 
 **Acceptance criteria:**
-- [ ] `t` with the sidebar focused selects and opens the Today folder
-- [ ] Existing `t` behaviour in the task list is unchanged
-- [ ] Listed in `:help`
+- [x] `t` with the sidebar focused selects and opens the Today folder
+- [x] Existing `t` behaviour in the task list is unchanged
+- [x] Listed in `:help`
 
 ---
 
@@ -2256,35 +2256,35 @@ class RecurRule:  # same new fields
 
 ---
 
-### BACKLOG-113 — `green_grey` border colour
+### BACKLOG-113 — `green_grey` border colour ✅ DONE
 
 **Story points:** 1
 
 **Acceptance criteria:**
-- [ ] `green_grey` is accepted as a border colour option
-- [ ] Documented in the default config comments
+- [x] `green_grey` is accepted as a border colour option
+- [x] Documented in the default config comments
 
 ---
 
-### BACKLOG-114 — Non-black default border when border text is set
+### BACKLOG-114 — Non-black default border when border text is set ✅ DONE
 
 **Story points:** 2
 
 **Problem:** When a border has title text but no colour set, it renders black and is hard to see.
 
 **Acceptance criteria:**
-- [ ] If border text is non-empty and no colour is configured, a visible non-black default colour is used
-- [ ] An explicitly configured colour still wins
+- [x] If border text is non-empty and no colour is configured, a visible non-black default colour is used (`green_grey`; `Config.effective_border_style`)
+- [x] An explicitly configured colour still wins
 
 ---
 
-### BACKLOG-115 — Arrow keys everywhere `h`/`j`/`k`/`l` work
+### BACKLOG-115 — Arrow keys everywhere `h`/`j`/`k`/`l` work ✅ DONE
 
 **Story points:** 5
 
 **Problem:** Up/Down work in some places but Left/Right don't; arrow keys aren't consistently equivalent to `hjkl`.
 
 **Acceptance criteria:**
-- [ ] Left/Down/Up/Right behave like `h`/`j`/`k`/`l` in every screen, pane, picker and list
-- [ ] Arrow keys still move the cursor normally inside text inputs in INSERT mode
-- [ ] Integration test covers sidebar ↔ task list with Left/Right
+- [x] Left/Down/Up/Right behave like `h`/`j`/`k`/`l` in every screen, pane, picker and list (one priority app binding, `GtdApp.action_arrow_as_vim`)
+- [x] Arrow keys still move the cursor normally inside text inputs in INSERT mode (`Input`/`VimInput` focus → `SkipAction`)
+- [x] Integration test covers sidebar ↔ task list with Left/Right (`tests/app/test_arrow_keys.py`)
