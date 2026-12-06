@@ -126,3 +126,41 @@ def test_gtd_modal_border_always_present(tmp_path: Path) -> None:
             assert (
                 "gtd-modal-border" in vars_
             ), f"gtd-modal-border missing for theme={theme}, border_style={bs}"
+
+
+# ---------------------------------------------------------------------------
+# BACKLOG-113 / 114: green_grey and border-text default
+# ---------------------------------------------------------------------------
+
+
+def test_green_grey_border_style_sets_green(tmp_path: Path) -> None:
+    vars_ = _variables(tmp_path, border_style="green_grey")
+    assert vars_["gtd-modal-border"] == "#2E8B57"
+
+
+def test_border_text_with_style_none_uses_green_grey(tmp_path: Path) -> None:
+    vars_ = _variables(tmp_path, border_text="WORK")
+    assert vars_["gtd-modal-border"] == "#2E8B57"
+
+
+def test_effective_border_style() -> None:
+    assert Config().effective_border_style == "none"
+    assert Config(border_text="  ").effective_border_style == "none"
+    assert Config(border_text="WORK").effective_border_style == "green_grey"
+    assert (
+        Config(border_text="WORK", border_style="red_grey").effective_border_style
+        == "red_grey"
+    )
+
+
+async def test_border_drawn_when_only_text_set(tmp_path: Path) -> None:
+    from gtd_tui.app import ColorBorderStrip
+
+    cfg = replace(Config(), border_text="WORK")
+    data_file = tmp_path / "data.json"
+    app = GtdApp(data_file=data_file, config=cfg)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        strips = app.query(ColorBorderStrip)
+        assert len(strips) == 4
+        assert all(s._border_style == "green_grey" for s in strips)

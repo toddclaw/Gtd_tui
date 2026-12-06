@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **`green_grey` border style (BACKLOG-113):** `border_style = "green_grey"` in `config.toml` draws a green/grey screen border and green modal borders.
+- **Border text always visible (BACKLOG-114):** setting `border_text` while `border_style = "none"` now draws a `green_grey` border with the label, instead of showing nothing. An explicit `border_style` still wins.
 - **Help screen search (BACKLOG-104):** `/` in `:help` searches the help text (case-insensitive); matches are highlighted, `n` / `N` jump between them, and Esc clears the search before closing help.
 - **Scheduled indicator in folder lists (BACKLOG-110):** tasks scheduled for today show a yellow `★` before the title; tasks scheduled later show a dim relative date. Shown in Inbox, Anytime, Someday, user folders, tags and projects, and updates immediately after `t`, `s` or an edit.
 

@@ -97,9 +97,11 @@ class Config:
         startup_focus_sidebar: If True, focus sidebar on launch; if False, focus
             task list (legacy behavior, used by tests).
         theme: Color palette ("blue", "red", "yellow", "green").
-        border_style: Screen border style ("none", "yellow_grey", "red_grey").
+        border_style: Screen border style ("none", "yellow_grey", "red_grey",
+            "green_grey").
         border_block_size: Number of cells per color block in the border.
         border_text: Optional text label rendered inside the screen border.
+            When set with border_style "none", a green_grey border is drawn.
         counts: Controls which sidebar sections show item counts.
         backup: Rotating backup settings for the data file.
         text: Spell check and capitalization settings.
@@ -118,6 +120,13 @@ class Config:
     counts: SidebarCountsConfig = field(default_factory=SidebarCountsConfig)
     backup: BackupConfig = field(default_factory=BackupConfig)
     text: TextEditConfig = field(default_factory=TextEditConfig)
+
+    @property
+    def effective_border_style(self) -> str:
+        """border_style, but a label (border_text) always gets a visible border."""
+        if self.border_style == "none" and self.border_text.strip():
+            return "green_grey"
+        return self.border_style
 
 
 def _ensure_config_defaults(path: Path, raw: dict) -> None:
@@ -448,13 +457,14 @@ startup_focus_sidebar = true
 # Color palette: "blue" | "red" | "yellow" | "green"
 theme = "blue"
 
-# Screen border: "none" | "yellow_grey" | "red_grey"
+# Screen border: "none" | "yellow_grey" | "red_grey" | "green_grey"
 border_style = "none"
 
 # Number of cells per color block in the border (when border_style != "none").
 border_block_size = 3
 
 # Optional text label rendered inside the screen border.
+# If set while border_style = "none", a green_grey border is drawn so it shows.
 border_text = ""
 
 # Left-pane width fraction when split view is toggled with \\.

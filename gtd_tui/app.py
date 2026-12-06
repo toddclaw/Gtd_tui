@@ -1512,6 +1512,7 @@ class CalendarScreen(ModalScreen["date | None"]):
 _BORDER_COLORS: dict[str, tuple[str, str]] = {
     "yellow_grey": ("yellow", "bright_black"),
     "red_grey": ("red", "bright_black"),
+    "green_grey": ("green", "bright_black"),
 }
 
 _BLOCK_CHAR = "█"
@@ -2853,8 +2854,9 @@ class GtdApp(App[None]):
         _BORDER_STYLE_COLORS: dict[str, str] = {
             "red_grey": "#C0392B",
             "yellow_grey": "#D4A017",
+            "green_grey": "#2E8B57",
         }
-        border_style = self._config.border_style
+        border_style = self._config.effective_border_style
         modal_border = _BORDER_STYLE_COLORS.get(
             border_style, variables.get("primary", "#0178D4")
         )
@@ -2880,7 +2882,7 @@ class GtdApp(App[None]):
         yield Label(t("mode_normal"), id="status")
 
     def compose(self) -> ComposeResult:
-        border = self._config.border_style
+        border = self._config.effective_border_style
         bsize = self._config.border_block_size
         btext = self._config.border_text
         if border == "none":
