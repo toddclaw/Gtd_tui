@@ -2140,6 +2140,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-104 — `/` search inside the help screen
 
+**Story points:** 3
+
 **Problem:** The `:help` screen is long and has no way to find a key or topic quickly.
 
 **Acceptance criteria:**
@@ -2151,6 +2153,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-105 — `H` / `M` / `L` navigation in the help screen
 
+**Story points:** 1
+
 **Problem:** Vim screen-relative motions don't work in the help screen.
 
 **Acceptance criteria:**
@@ -2160,6 +2164,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-106 — `t` in the sidebar jumps to Today
+
+**Story points:** 1
 
 **Problem:** In folder navigation (sidebar focused) there is no single key to go straight to Today.
 
@@ -2171,6 +2177,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-107 — Trim history to active items only
+
+**Story points:** 5
 
 **Problem:** Stored history keeps growing; there's no way to keep only what's active right now.
 
@@ -2184,6 +2192,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-108 — Quick key to change a task's deadline
 
+**Story points:** 2
+
 **Problem:** `s` changes the scheduled date from the task list, but changing the deadline (due date) requires opening the task editor.
 
 **Acceptance criteria:**
@@ -2196,6 +2206,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-109 — `G` jumps to the end of the task edit pane
 
+**Story points:** 1
+
 **Problem:** In the task editing pane `G` doesn't move to the end, unlike every other list/text view.
 
 **Acceptance criteria:**
@@ -2205,6 +2217,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists
+
+**Story points:** 3
 
 **Problem:** After `t` or adding a date in the editor, the task in its folder shows no sign it is scheduled for today (or another date), so the display looks unchanged.
 
@@ -2217,6 +2231,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-111 — Sort and show origin of "Also Due" items in Today
 
+**Story points:** 8
+
 **Problem:** "Also Due" items in Today can't be reordered and don't show which folder they come from.
 
 **Acceptance criteria:**
@@ -2227,6 +2243,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-112 — Custom text colour for folders and areas
+
+**Story points:** 5
 
 **Problem:** Folders and areas in the sidebar all use the same text colour.
 
@@ -2239,6 +2257,8 @@ class RecurRule:  # same new fields
 
 ### BACKLOG-113 — `green_grey` border colour
 
+**Story points:** 1
+
 **Acceptance criteria:**
 - [ ] `green_grey` is accepted as a border colour option
 - [ ] Documented in the default config comments
@@ -2246,6 +2266,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-114 — Non-black default border when border text is set
+
+**Story points:** 2
 
 **Problem:** When a border has title text but no colour set, it renders black and is hard to see.
 
@@ -2256,6 +2278,8 @@ class RecurRule:  # same new fields
 ---
 
 ### BACKLOG-115 — Arrow keys everywhere `h`/`j`/`k`/`l` work
+
+**Story points:** 5
 
 **Problem:** Up/Down work in some places but Left/Right don't; arrow keys aren't consistently equivalent to `hjkl`.
 
