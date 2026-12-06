@@ -105,6 +105,7 @@ def _task_to_dict(task: Task) -> dict[str, Any]:
         "project_id": task.project_id,
         "checklist": [_checklist_item_to_dict(i) for i in task.checklist],
         "snoozed_until": task.snoozed_until.isoformat() if task.snoozed_until else None,
+        "today_position": task.today_position,
     }
 
 
@@ -149,6 +150,7 @@ def _task_from_dict(data: dict[str, Any]) -> Task:
             if data.get("snoozed_until")
             else None
         ),
+        today_position=data.get("today_position"),
     )
 
 

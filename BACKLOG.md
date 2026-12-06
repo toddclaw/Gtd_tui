@@ -2230,16 +2230,16 @@ class RecurRule:  # same new fields
 
 ---
 
-### BACKLOG-111 — Sort and show origin of "Also Due" items in Today
+### BACKLOG-111 — Sort and show origin of "Also Due" items in Today ✅ DONE
 
 **Story points:** 8
 
 **Problem:** "Also Due" items in Today can't be reordered and don't show which folder they come from.
 
 **Acceptance criteria:**
-- [ ] Each "Also Due" item shows its source folder/project
-- [ ] "Also Due" items can be reordered (same keys as normal reordering) into a priority order for today
-- [ ] The today ordering persists without changing the task's position in its own folder
+- [x] Each "Also Due" item shows its source folder/project (dimmed at end of row: `Folder › Project`)
+- [x] "Also Due" items can be reordered (same keys as normal reordering) into a priority order for today — Today is now one merged list (J/K, visual-mode block moves, `o`/`O` anchor on any row)
+- [x] The today ordering persists without changing the task's position in its own folder (`Task.today_position`; cleared when the task is rescheduled)
 
 ---
 

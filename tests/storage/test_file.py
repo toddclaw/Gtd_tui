@@ -585,3 +585,11 @@ def test_snoozed_until_round_trip_none(tmp_path: Path) -> None:
     save_tasks(tasks, data_file=data_file)
     loaded = load_tasks(data_file=data_file)
     assert loaded[0].snoozed_until is None
+
+
+def test_today_position_round_trip(tmp_path: Path) -> None:
+    data_file = tmp_path / "data.json"
+    tasks = add_task([], "Ranked")
+    tasks[0].today_position = 3
+    save_tasks(tasks, data_file=data_file)
+    assert load_tasks(data_file=data_file)[0].today_position == 3

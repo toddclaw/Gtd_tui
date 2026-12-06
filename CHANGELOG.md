@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **Today is one reorderable priority list (BACKLOG-111):** tasks due today from other folders are no longer in a separate "Also Due" section; `J`/`K` (and visual-mode block moves) reorder any Today row. Their origin is shown dimmed at the end of the row as `Folder › Project`. The Today rank is stored per task (`today_position`) and does not change the task's position in its own folder.
+
 ---
 
 ## [1.12.1] — 2026-03-27

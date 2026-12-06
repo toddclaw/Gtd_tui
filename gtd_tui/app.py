@@ -86,6 +86,7 @@ from gtd_tui.gtd.operations import (
     move_task_up,
     move_to_today,
     move_to_waiting_on,
+    move_today_block,
     parse_repeat_input,
     project_progress,
     project_tasks,
@@ -3240,41 +3241,22 @@ class GtdApp(App[None]):
             empty_hint.remove_class("hidden")
 
     def _render_today_view(self, list_view: ListView) -> None:
+        # One merged priority list: today-folder tasks and tasks from other
+        # folders that are due today, all reorderable with J/K.
         all_today = today_tasks(self._all_tasks)
-        # Split into today-folder tasks (sortable/reorderable) and tasks from
-        # other folders that surface here because they have no scheduled date.
-        today_only = [t for t in all_today if t.folder_id == "today"]
-        other = [t for t in all_today if t.folder_id != "today"]
-
         self.query_one("#header", Label).update(f"{t('today')} ({len(all_today)})")
+        self._render_simple_list(list_view, all_today, self._today_row_label)
 
-        # Placeholder row only applies in the today-folder section.
-        ph_at: int | None = None
-        if self._show_placeholder:
-            ph_at = self._placeholder_insert_idx(today_only)
-
-        for i, task in enumerate(today_only):
-            if ph_at == i:
-                self._placeholder_list_idx = len(self._list_entries)
-                self._list_entries.append(None)
-                list_view.append(ListItem(Label(" "), classes="placeholder"))
-            self._list_entries.append(task)
-            list_view.append(ListItem(Label(self._task_label(task))))
-
-        if ph_at == len(today_only):
-            self._placeholder_list_idx = len(self._list_entries)
-            self._list_entries.append(None)
-            list_view.append(ListItem(Label(" "), classes="placeholder"))
-
-        if other:
-            self._list_entries.append(None)
-            list_view.append(ListItem(Label("── Also Due ──")))
-            for task in other:
-                self._list_entries.append(task)
-                folder_label = self._view_label(task.folder_id)
-                # Use \[ to prevent Rich from parsing [FolderName] as a style tag.
-                label = f"\\[{markup_escape(folder_label)}] {self._task_label(task)}"
-                list_view.append(ListItem(Label(label)))
+    def _today_row_label(self, task: Task) -> str:
+        """Task label plus a dimmed origin (Folder › Project) for other folders."""
+        label = self._task_label(task)
+        if task.folder_id == "today":
+            return label
+        origin = self._view_label(task.folder_id)
+        project = next((p for p in self._all_projects if p.id == task.project_id), None)
+        if project is not None:
+            origin = f"{origin} › {project.title}"
+        return f"{label}  [dim]{markup_escape(origin)}[/dim]"
 
     def _render_upcoming_view(self, list_view: ListView) -> None:
         tasks = upcoming_tasks(self._all_tasks)
@@ -4155,9 +4137,10 @@ class GtdApp(App[None]):
             return
         task = self._get_selected_task()
         # Anchor on tasks that actually live in the current view.  Today is a
-        # smart view so only today-folder tasks are reorderable; in all other
-        # views every listed task belongs to that folder.
-        if task is not None and task.folder_id == self._current_view:
+        # merged list, so any task shown there can anchor the insert.
+        if task is not None and (
+            task.folder_id == self._current_view or self._current_view == "today"
+        ):
             self._pending_anchor_id = task.id
         else:
             self._pending_anchor_id = ""
@@ -5422,7 +5405,10 @@ class GtdApp(App[None]):
         anchor_id = _anchor_entry.id if _anchor_entry is not None else None
         selected_ids = {t.id for t in tasks}
         self._push_undo()
-        self._all_tasks = move_block_down(self._all_tasks, selected_ids)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, selected_ids, 1)
+        else:
+            self._all_tasks = move_block_down(self._all_tasks, selected_ids)
         self._save()
         self._refresh_list()
         self.call_after_refresh(
@@ -5442,7 +5428,10 @@ class GtdApp(App[None]):
         anchor_id = _anchor_entry.id if _anchor_entry is not None else None
         selected_ids = {t.id for t in tasks}
         self._push_undo()
-        self._all_tasks = move_block_up(self._all_tasks, selected_ids)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, selected_ids, -1)
+        else:
+            self._all_tasks = move_block_up(self._all_tasks, selected_ids)
         self._save()
         self._refresh_list()
         self.call_after_refresh(
@@ -6058,7 +6047,10 @@ class GtdApp(App[None]):
         if not self._can_reorder(task):
             return
         self._push_undo()
-        self._all_tasks = move_task_up(self._all_tasks, task.id)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, {task.id}, -1)
+        else:
+            self._all_tasks = move_task_up(self._all_tasks, task.id)
         self._save()
         self._refresh_list(select_task_id=task.id)
 
@@ -6069,7 +6061,10 @@ class GtdApp(App[None]):
         if not self._can_reorder(task):
             return
         self._push_undo()
-        self._all_tasks = move_task_down(self._all_tasks, task.id)
+        if self._current_view == "today":
+            self._all_tasks = move_today_block(self._all_tasks, {task.id}, 1)
+        else:
+            self._all_tasks = move_task_down(self._all_tasks, task.id)
         self._save()
         self._refresh_list(select_task_id=task.id)
 
@@ -6077,10 +6072,6 @@ class GtdApp(App[None]):
         """Return True when J/K reordering makes sense for the selected task."""
         # Upcoming is date-sorted — no manual reordering.
         if self._current_view == "upcoming":
-            return False
-        # In Today view, only today-folder tasks are positionally ordered;
-        # tasks in the "Also Due" section belong to other folders.
-        if self._current_view == "today" and task.folder_id != "today":
             return False
         return True
 
