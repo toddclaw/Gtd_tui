@@ -234,6 +234,22 @@ def clear_deadline(tasks: list[Task], task_id: str) -> list[Task]:
     return tasks
 
 
+def schedule_status(task: Task, as_of: date | None = None) -> tuple[str, str] | None:
+    """Return (display_text, status) for a task's scheduled date, or None.
+
+    status is 'today' for dates on or before today (text "today"), else
+    'future' with a relative date such as "Wednesday" or "Mar 16".
+    """
+    if task.scheduled_date is None:
+        return None
+    from gtd_tui.gtd.dates import format_date_relative
+
+    ref = as_of or date.today()
+    if task.scheduled_date <= ref:
+        return ("today", "today")
+    return (format_date_relative(task.scheduled_date, today=ref), "future")
+
+
 def deadline_status(task: Task, as_of: date | None = None) -> tuple[str, str] | None:
     """Return (display_text, status) for a task's deadline, or None if no deadline.
 

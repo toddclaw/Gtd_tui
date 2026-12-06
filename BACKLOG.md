@@ -2217,16 +2217,16 @@ class RecurRule:  # same new fields
 
 ---
 
-### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists
+### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists ✅ DONE
 
 **Story points:** 3
 
 **Problem:** After `t` or adding a date in the editor, the task in its folder shows no sign it is scheduled for today (or another date), so the display looks unchanged.
 
 **Acceptance criteria:**
-- [ ] Tasks scheduled for today show a "today" indicator in their folder list
-- [ ] Tasks scheduled for another date show that date (short form)
-- [ ] The indicator updates immediately after `t`, `s`, or saving an edit
+- [x] Tasks scheduled for today (or overdue) show a yellow `★` before the title in their folder list
+- [x] Tasks scheduled for another date show that date (dim, relative: "Wednesday", "Mar 16")
+- [x] The indicator updates immediately after `t`, `s`, or saving an edit (Inbox, Anytime, Someday, user folders, tags, projects)
 
 ---
 

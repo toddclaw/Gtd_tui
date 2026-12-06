@@ -97,6 +97,7 @@ from gtd_tui.gtd.operations import (
     rename_folder,
     rename_project,
     resolve_expired_snoozes,
+    schedule_status,
     schedule_task,
     search_tasks,
     set_deadline,
@@ -234,6 +235,7 @@ class HelpScreen(ModalScreen[None]):
   Ctrl+E       Open notes field in $EDITOR (nano if unset) — notes edit mode must be active
   Esc          Save and close
   Deadline     Hard due date — [bold red]red[/bold red] if overdue, [yellow]yellow[/yellow] if ≤3 days
+  ★            Scheduled for today; a dim date means scheduled later
   y            Yank current line to clipboard and internal register
   p / P        Paste register after / before cursor (or below / above in notes)
   J            Join current line with the next (multiline notes only)
@@ -3306,6 +3308,16 @@ class GtdApp(App[None]):
                 ListItem(Label(f"{self._task_label(task)}  {date_str}{folder_hint}"))
             )
 
+    def _folder_row_label(self, task: Task) -> str:
+        """Task label with a scheduled indicator: ★ for today, dim date if later."""
+        label = self._task_label(task)
+        status = None if is_divider_task(task) else schedule_status(task)
+        if status is None:
+            return label
+        if status[1] == "today":
+            return f"[yellow]★[/yellow] {label}"
+        return f"{label}  [dim]{markup_escape(status[0])}[/dim]"
+
     def _render_simple_list(self, list_view: ListView, tasks: list[Task], label_fn) -> None:  # type: ignore[type-arg]
         """Render a flat ordered task list with placeholder support."""
         ph_at: int | None = None
@@ -3342,17 +3354,17 @@ class GtdApp(App[None]):
     def _render_inbox_view(self, list_view: ListView) -> None:
         tasks = inbox_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('inbox')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_anytime_view(self, list_view: ListView) -> None:
         tasks = anytime_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('anytime')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_someday_view(self, list_view: ListView) -> None:
         tasks = someday_tasks(self._all_tasks)
         self.query_one("#header", Label).update(f"{t('someday')} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_reference_view(self, list_view: ListView) -> None:
         tasks = reference_tasks(self._all_tasks)
@@ -3385,14 +3397,14 @@ class GtdApp(App[None]):
         label = self._view_label(folder_id)
         tasks = folder_tasks(self._all_tasks, folder_id)
         self.query_one("#header", Label).update(f"{label} ({len(tasks)})")
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_tag_view(self, list_view: ListView, tag_name: str) -> None:
         tasks = tasks_with_tag(self._all_tasks, tag_name)
         self.query_one("#header", Label).update(
             f"{markup_escape(tag_name)} ({len(tasks)})"
         )
-        self._render_simple_list(list_view, tasks, self._task_label)
+        self._render_simple_list(list_view, tasks, self._folder_row_label)
 
     def _render_project_view(self, list_view: ListView, project_id: str) -> None:
         project = next((p for p in self._all_projects if p.id == project_id), None)
@@ -3406,7 +3418,7 @@ class GtdApp(App[None]):
         tasks = project_tasks_including_completed(self._all_tasks, project_id)
 
         def _project_task_label(task: Task) -> str:
-            base = self._task_label(task)
+            base = self._folder_row_label(task)
             return f"[strike]{base}[/strike]" if task.is_complete else base
 
         self._render_simple_list(list_view, tasks, _project_task_label)
