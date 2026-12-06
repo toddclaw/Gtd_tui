@@ -2133,3 +2133,133 @@ class RecurRule:  # same new fields
 - [x] All 7 locale files have core sidebar keys (inbox, today, anytime, upcoming, someday, logbook)
 - [x] Parameterised strings (`mode_visual`, `imported_tasks`, etc.) interpolate correctly
 - [x] `tests/test_i18n.py` covers all above behaviours
+
+---
+
+## Group: Usability and UI improvements
+
+### BACKLOG-104 — `/` search inside the help screen
+
+**Problem:** The `:help` screen is long and has no way to find a key or topic quickly.
+
+**Acceptance criteria:**
+- [ ] `/` in the help screen opens a search prompt; Enter jumps to the first match
+- [ ] `n` / `N` go to the next / previous match
+- [ ] Matches are highlighted; Esc clears the search
+
+---
+
+### BACKLOG-105 — `H` / `M` / `L` navigation in the help screen
+
+**Problem:** Vim screen-relative motions don't work in the help screen.
+
+**Acceptance criteria:**
+- [ ] `H` / `M` / `L` move to the top / middle / bottom of the visible help text
+- [ ] Listed in `:help`
+
+---
+
+### BACKLOG-106 — `t` in the sidebar jumps to Today
+
+**Problem:** In folder navigation (sidebar focused) there is no single key to go straight to Today.
+
+**Acceptance criteria:**
+- [ ] `t` with the sidebar focused selects and opens the Today folder
+- [ ] Existing `t` behaviour in the task list is unchanged
+- [ ] Listed in `:help`
+
+---
+
+### BACKLOG-107 — Trim history to active items only
+
+**Problem:** Stored history keeps growing; there's no way to keep only what's active right now.
+
+**Acceptance criteria:**
+- [ ] A command (e.g. `:trim`) removes stored history (logbook / completed / deleted items, undo history), keeping only active tasks, folders, projects and areas
+- [ ] Asks for confirmation first and states what will be removed
+- [ ] A backup is written before trimming
+- [ ] Exact scope of "history" confirmed with the user before implementation
+
+---
+
+### BACKLOG-108 — Quick key to change a task's deadline
+
+**Problem:** `s` changes the scheduled date from the task list, but changing the deadline (due date) requires opening the task editor.
+
+**Acceptance criteria:**
+- [ ] A normal-mode key (e.g. `D`) prompts for a deadline using the same date parser as `s`
+- [ ] Works on visual selections
+- [ ] An empty entry clears the deadline
+- [ ] Undoable; listed in `:help`
+
+---
+
+### BACKLOG-109 — `G` jumps to the end of the task edit pane
+
+**Problem:** In the task editing pane `G` doesn't move to the end, unlike every other list/text view.
+
+**Acceptance criteria:**
+- [ ] `G` in NORMAL/COMMAND mode in the edit pane moves to the last field / end of notes
+- [ ] `g g` moves to the top
+
+---
+
+### BACKLOG-110 — Scheduled-date indicator on tasks in folder lists
+
+**Problem:** After `t` or adding a date in the editor, the task in its folder shows no sign it is scheduled for today (or another date), so the display looks unchanged.
+
+**Acceptance criteria:**
+- [ ] Tasks scheduled for today show a "today" indicator in their folder list
+- [ ] Tasks scheduled for another date show that date (short form)
+- [ ] The indicator updates immediately after `t`, `s`, or saving an edit
+
+---
+
+### BACKLOG-111 — Sort and show origin of "Also Due" items in Today
+
+**Problem:** "Also Due" items in Today can't be reordered and don't show which folder they come from.
+
+**Acceptance criteria:**
+- [ ] Each "Also Due" item shows its source folder/project
+- [ ] "Also Due" items can be reordered (same keys as normal reordering) into a priority order for today
+- [ ] The today ordering persists without changing the task's position in its own folder
+
+---
+
+### BACKLOG-112 — Custom text colour for folders and areas
+
+**Problem:** Folders and areas in the sidebar all use the same text colour.
+
+**Acceptance criteria:**
+- [ ] A folder or area can be given a text colour (from a named palette)
+- [ ] The colour persists in `data.json` and is shown in the sidebar
+- [ ] Colour can be reset to default
+
+---
+
+### BACKLOG-113 — `green_grey` border colour
+
+**Acceptance criteria:**
+- [ ] `green_grey` is accepted as a border colour option
+- [ ] Documented in the default config comments
+
+---
+
+### BACKLOG-114 — Non-black default border when border text is set
+
+**Problem:** When a border has title text but no colour set, it renders black and is hard to see.
+
+**Acceptance criteria:**
+- [ ] If border text is non-empty and no colour is configured, a visible non-black default colour is used
+- [ ] An explicitly configured colour still wins
+
+---
+
+### BACKLOG-115 — Arrow keys everywhere `h`/`j`/`k`/`l` work
+
+**Problem:** Up/Down work in some places but Left/Right don't; arrow keys aren't consistently equivalent to `hjkl`.
+
+**Acceptance criteria:**
+- [ ] Left/Down/Up/Right behave like `h`/`j`/`k`/`l` in every screen, pane, picker and list
+- [ ] Arrow keys still move the cursor normally inside text inputs in INSERT mode
+- [ ] Integration test covers sidebar ↔ task list with Left/Right
