@@ -14,6 +14,7 @@ import pyperclip
 from rich.markup import escape as markup_escape
 from rich.text import Text as RichText
 from textual import events
+from textual.actions import SkipAction
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -269,6 +270,10 @@ class HelpScreen(ModalScreen[None]):
         elif event.key == "k":
             scroll.scroll_up()
             event.prevent_default()
+        elif event.key in ("H", "M", "L"):
+            event.prevent_default()
+            fraction = {"H": 0, "M": 0.5, "L": 1}[event.key]
+            scroll.scroll_to(y=int(scroll.max_scroll_y * fraction), animate=False)
         elif event.key in ("escape", "q", "enter"):
             self.dismiss()
 
@@ -2445,7 +2450,14 @@ class ImportMdScreen(ModalScreen["tuple[list[Task], str] | None"]):
         return "inbox"
 
     def on_key(self, event: events.Key) -> None:
-        if event.key == "enter":
+        lv = self.query_one("#import-md-folder-list", ListView)
+        if event.key in ("j", "k") and lv.has_focus:
+            event.prevent_default()
+            if event.key == "j":
+                lv.action_cursor_down()
+            else:
+                lv.action_cursor_up()
+        elif event.key == "enter":
             self._confirm()
         elif event.key == "tab":
             # Cycle focus: path input → folder list → path input
@@ -2482,6 +2494,11 @@ class GtdApp(App[None]):
 
     BINDINGS = [
         Binding("escape", "cancel_insert_mode", priority=True, show=False),
+        # BACKLOG-115: arrows act as h/j/k/l everywhere except text fields.
+        Binding("left", "arrow_as_vim('h')", priority=True, show=False),
+        Binding("down", "arrow_as_vim('j')", priority=True, show=False),
+        Binding("up", "arrow_as_vim('k')", priority=True, show=False),
+        Binding("right", "arrow_as_vim('l')", priority=True, show=False),
         Binding("ctrl+c", "cancel_task_input", priority=True, show=False),
         Binding("backslash", "toggle_split_view", show=False),
         Binding("ctrl+i", "import_md", priority=True, show=False),
@@ -3788,6 +3805,9 @@ class GtdApp(App[None]):
         elif event.key == "i":
             event.prevent_default()
             self._jump_to_view_id("inbox")
+        elif event.key == "t":
+            event.prevent_default()
+            self._jump_to_view_id("today")
         elif event.key.isdigit():
             event.prevent_default()
             self._jump_to_view(int(event.key))
@@ -4144,6 +4164,12 @@ class GtdApp(App[None]):
         vim.focus()
         self._update_status()
         self._refresh_list()  # show the placeholder row immediately
+
+    def action_arrow_as_vim(self, key: str) -> None:
+        """Re-dispatch an arrow key as its vi equivalent, unless editing text."""
+        if isinstance(self.focused, (Input, VimInput)):
+            raise SkipAction()
+        self.post_message(events.Key(key, key))
 
     def action_cancel_insert_mode(self) -> None:
         """Priority Esc handler: 2nd Esc=save during task creation; else cancel/close."""

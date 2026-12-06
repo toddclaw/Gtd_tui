@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **Arrow keys everywhere (BACKLOG-115):** Left/Down/Up/Right now act exactly like `h`/`j`/`k`/`l` in every list, pane, picker and screen (e.g. Right/Left move between sidebar and task list). Inside text fields arrows still move the text cursor. The Markdown-import folder list also gains `j`/`k`.
+- **`t` in the sidebar jumps to Today (BACKLOG-106).**
+- **`H` / `M` / `L` in `:help` (BACKLOG-105):** jump to the top / middle / end of the help text.
 - **`green_grey` border style (BACKLOG-113):** `border_style = "green_grey"` in `config.toml` draws a green/grey screen border and green modal borders.
 - **Border text always visible (BACKLOG-114):** setting `border_text` while `border_style = "none"` now draws a `green_grey` border with the label, instead of showing nothing. An explicit `border_style` still wins.
 - **Help screen search (BACKLOG-104):** `/` in `:help` searches the help text (case-insensitive); matches are highlighted, `n` / `N` jump between them, and Esc clears the search before closing help.
