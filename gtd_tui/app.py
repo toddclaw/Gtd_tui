@@ -168,6 +168,13 @@ def find_text_matches(text: str, query: str) -> list[tuple[int, int]]:
     return spans
 
 
+def visual_row(text: str, offset: int, width: int) -> int:
+    """Row on screen of character `offset` once `text` is wrapped to `width`."""
+    *before, current = text[:offset].split("\n")
+    rows = sum(len(Content(line).wrap(width)) for line in before)
+    return rows + len(Content(current + "x").wrap(width)) - 1
+
+
 class HelpScreen(ModalScreen[None]):
     CSS = """
     HelpScreen {
@@ -188,136 +195,10 @@ class HelpScreen(ModalScreen[None]):
     }
     """
 
-    _HELP_TEXT = """\
-[bold]Navigation[/bold]
-  j / k        Move cursor down / up
-  H / M / L    Jump to top / middle / bottom of list
-  g g          Jump to top of list
-  G            Jump to bottom of list
-  Ctrl+d       Half-page down
-  Ctrl+u       Half-page up
-  h / l        Focus sidebar / task list (or split pane when split view is active)
-  \\           Toggle split view (right-side task detail pane)
-  i            Jump to Inbox
-  0            Jump to sidebar item 0 (Inbox) — use h then j/k for other views
-
-[bold]Task Actions[/bold]
-  Enter        Open task detail / edit
-  o            Add new task after selected
-  O            Add new task before selected
-  x / Space    Complete selected task
-  d            Delete selected task (also loads cut register — p/P to paste/move)
-  r            Quick-rename selected task (inline, without opening detail)
-  s            Schedule selected task (supports today, +3d, tomorrow, next monday, someday)
-  m            Move / assign / tag — opens picker (folder → move, project → assign, tag → add)
-  J / K        Move selected task down / up
-  w            Move task to Waiting On  (Today view)
-  t            Move to Today (Waiting On / Inbox) or schedule for today (user folders)
-  y            Yank task to clipboard AND to internal register
-  p / P        If cut register non-empty: move cut task(s) below / above cursor
-               Otherwise: paste a duplicate of yanked task below / above current position
-  z            Snooze selected task (hide from smart views until timer expires)
-  Ctrl+I       Import tasks from a Markdown checkbox (.md) file
-  u            Undo last action
-  Ctrl+R       Redo last undone action
-  /            Global search  (plain → auto-detect regex; //pat → case-sensitive regex)
-  n / N        Next / previous search match
-  W            Weekly review (tasks completed in past 7 days)
-  ?            Open this help screen
-  5j / 3k      Count prefix: repeat any motion or J/K N times (e.g. 5j moves down 5)
-  Dividers     Create a task titled - or = to insert a visual divider line
-
-[bold]VISUAL Mode  (press v to enter)[/bold]
-  v            Enter VISUAL mode — anchor selection at cursor
-  j / k        Extend selection down / up
-  H / M / L    Jump to top / middle / bottom of list (extends selection)
-  x / Space    Complete all selected tasks
-  d            Delete all selected tasks (also loads cut register — p/P to paste/move)
-  s            Schedule all selected tasks
-  m            Move / assign / tag all selected tasks (same picker as NORMAL mode)
-  w            Move all selected tasks to Waiting On
-  t            Move to Today (Waiting On / Inbox) or schedule for today (user folders)
-  y            Yank all selected tasks to clipboard (title + notes, blank line between)
-  z            Snooze all selected tasks (same snooze picker as NORMAL mode)
-  J / K        Move selected block down / up
-  u            Undo last bulk action (exits VISUAL mode)
-  Esc          Cancel selection and return to NORMAL mode
-
-[bold]Task Detail View (opened with Enter)[/bold]
-  j / k        Move to next / previous field
-  i / a        Enter INSERT mode at / after cursor
-  o / O        Edit field from end / start (single-line)
-              or open new line below / above (notes)
-  Enter        Confirm and advance to next field
-  i / a / o    On notes (read view): switch to edit mode (INSERT)
-  Esc          In notes edit mode: return to Markdown read view
-  Ctrl+E       Open notes field in $EDITOR (nano if unset) — notes edit mode must be active
-  Esc          Save and close
-  Deadline     Hard due date — [bold red]red[/bold red] if overdue, [yellow]yellow[/yellow] if ≤3 days
-  ★            Scheduled for today; a dim date means scheduled later
-  y            Yank current line to clipboard and internal register
-  p / P        Paste register after / before cursor (or below / above in notes)
-  J            Join current line with the next (multiline notes only)
-  Ctrl+V       Paste clipboard into text field at cursor (INSERT mode)
-
-[bold]Sidebar Actions (sidebar focused)[/bold]
-  H / M / L    Jump to top / middle / bottom of sidebar
-  g g          Jump to top of sidebar
-  G            Jump to bottom of sidebar
-  o / O        Create new folder after / before selected
-  A            Create new Area of responsibility
-  r            Rename selected folder / project / area (pre-fills current name)
-  d            Delete selected folder or project
-  J / K        Reorder selected folder, project, or tag (area-scoped for folders/projects)
-  m            Assign selected folder or project to an Area
-  Enter        Collapse / expand Area (when on an Area header)
-  ?            Open help screen
-
-[bold]Projects (sidebar focused)[/bold]
-  N            Create new project (works from anywhere in the sidebar)
-  d            Delete selected project; if it has tasks prompts:
-               [d]elete all tasks  [k]eep tasks unlinked  [Esc] cancel
-  Enter / l    Open project sub-task list
-
-[bold]INSERT Mode (task creation o/O)[/bold]
-  Esc          Return to COMMAND mode (2nd Esc saves and exits)
-  Enter        Save and exit
-  Ctrl+c       Cancel without saving  (blank title also cancels)
-
-[bold]Renames (r on task / folder / project / area)[/bold]
-  Esc          Same as o/O: 1st Esc → COMMAND mode, 2nd Esc → save and exit
-  Enter        Save and exit
-  Ctrl+c       Cancel without saving
-
-[bold]Commands  (type : then the command)[/bold]
-  :help / :h   Show this help screen
-
-[bold]CLI[/bold]
-  gtd-tui -s                          Print today's tasks to stdout and exit
-  gtd-tui --export [json|txt|csv|md]  Export all tasks to stdout (or --output FILE)
-  gtd-tui --import FILE               Import from a JSON export or .md checkbox list
-  gtd-tui --encrypt / --decrypt       Encrypt or decrypt the data file with a password
-  gtd-tui --backup-now                Create a one-shot backup of the data file and exit
-
-[bold]General[/bold]
-  Ctrl+I       Import tasks from a Markdown checkbox (.md) file
-  q            Quit
-  Ctrl+Z       Suspend to background (resume with fg)
-  Data         ~/.local/share/gtd_tui/data.json
-  Config       ~/.config/gtd_tui/config.toml — [backup] rotating copies of data.json;
-               [text] optional spell check / capitalization on save (see comments in file)
-  Language     {language}  (change: language = "en" in config.toml)
-
-  j / k to scroll  ·  Esc, Enter, or q to close
-  / search, n / N next / previous match\
-"""
-
     def compose(self) -> ComposeResult:
         language = self.app._config.language  # type: ignore[attr-defined]
-        raw = t("help_text")
-        text = (raw if raw != "help_text" else self._HELP_TEXT).format(
-            language=language
-        )
+        # Source of truth: "help_text" in gtd_tui/i18n/locales/en.json (+ locales).
+        text = t("help_text").format(language=language)
         self._content = Content.from_markup(text)
         self._matches: list[tuple[int, int]] = []
         self._match_idx = 0
@@ -334,10 +215,10 @@ class HelpScreen(ModalScreen[None]):
         self.query_one("#help-text", Static).update(content)
         if self._matches:
             start = self._matches[self._match_idx][0]
-            # ponytail: line index ignores soft-wrapped lines; fine for help text
-            line = self._content.plain.count("\n", 0, start)
+            width = self.query_one("#help-text", Static).content_region.width
+            row = visual_row(self._content.plain, start, max(width, 1))
             self.query_one("#help-scroll", VerticalScroll).scroll_to(
-                y=max(0, line - 3), animate=False
+                y=max(0, row - 3), animate=False
             )
 
     def _step_match(self, delta: int) -> None:

@@ -54,3 +54,20 @@ async def test_escape_clears_search_then_closes(tmp_path: Path) -> None:
         await pilot.press("escape")
         await pilot.pause()
         assert not isinstance(app.screen, HelpScreen)
+
+
+def test_visual_row_counts_wrapped_lines() -> None:
+    from gtd_tui.app import visual_row
+
+    text = "aaaa bbbb cccc\nzz"
+    assert visual_row(text, text.index("aaaa"), width=5) == 0
+    assert visual_row(text, text.index("cccc"), width=5) == 2
+    assert visual_row(text, text.index("zz"), width=5) == 3
+    assert visual_row(text, text.index("zz"), width=80) == 1
+
+
+def test_visual_row_counts_blank_lines() -> None:
+    from gtd_tui.app import visual_row
+
+    text = "a\n\nb"
+    assert visual_row(text, text.index("b"), width=5) == 2

@@ -437,6 +437,7 @@ Refactor storage layer to use JSON serialization
 Follow this order for every piece of work:
 
 **Before starting:**
+- [ ] **Clarify ambiguity first** — if a request or backlog item has more than one reasonable reading, ask (batched in one question) before writing code or backlog text
 - [ ] **Branch sanity** — complete [Before starting work (branch sanity)](#before-starting-work-branch-sanity): correct branch name for this task/PR, `git fetch origin`, `git status -sb`, pull or rebase if behind remote
 - [ ] Confirm with `git branch --show-current` (and `git branch -vv` if unsure about upstream)
 
@@ -450,7 +451,7 @@ Follow this order for every piece of work:
 
 **After implementation:**
 - [ ] **Update `BACKLOG.md`** — mark the completed item ✅ DONE and check off all acceptance criteria
-- [ ] **Update `:help`** — if any new keybindings were added, add them to `HelpScreen._HELP_TEXT` in `gtd_tui/app.py`
+- [ ] **Update `:help`** — if any new keybindings were added, add the line to `"help_text"` in **every** `gtd_tui/i18n/locales/*.json` (English in `en.json` is the source of truth; translate the others). `tests/test_help_text_locales.py` fails if a locale is out of sync
 - [ ] **Update `CLAUDE.md`** — if new prerequisites, conventions, or key files were introduced
 - [ ] **Update `CHANGELOG.md`** (or create it if absent) — add a bullet under `[Unreleased]` describing the change
 - [ ] **Pre-push checklist** — complete [Pre-push checklist](#pre-push-checklist) before `git push`
@@ -466,6 +467,7 @@ Before treating the task as finished, the assistant should:
 2. **Offer suggestions** — Give the user **a few concrete options** (typically 2–4) for how a similar request could go better next time (process, tests, docs, tooling, or code structure).
 3. **Wait for selection** — **Do not implement** any suggestion in the same turn unless the user explicitly asked you to choose. End with an invitation: e.g. “Reply with **A**, **B**, **C**, or **none** (or describe another tweak), and I’ll implement the one you pick.”
 4. **Next turn** — When the user names a choice, implement that suggestion (or acknowledge **none**).
+5. **Record the lesson** — When a reflection surfaces a reusable lesson (a pitfall, a missing check, a convention), add a dated one-line entry to [Lessons Learned](#lessons-learned-continuous-improvement). If the lesson can be enforced by a test or checklist item, prefer that and reference it in the entry.
 
 This keeps improvements user-driven and avoids piling on unrequested changes.
 
@@ -505,6 +507,17 @@ GitHub Actions will automatically build the wheel and publish the release once t
 
 ---
 
+## Lessons Learned (continuous improvement)
+
+Append-only log of pitfalls hit during real work. Read before starting; add to it at closure (see step 5 of [Closing a body of work](#closing-a-body-of-work-reflection-and-follow-up)). Prefer turning a lesson into a test or checklist item and pointing to it here.
+
+- **2026-12-06 — Help text has one source of truth.** `:help` is `"help_text"` in `gtd_tui/i18n/locales/en.json` (+ the other locales). The old duplicate `HelpScreen._HELP_TEXT` drifted and was removed. Enforced by `tests/test_help_text_locales.py`.
+- **2026-12-06 — Textual markup silently eats `[word]`.** Any literal bracketed text in UI strings rendered as markup (help, labels) must be written `\[word]` (`\\[word]` inside JSON). Only real style tags may be unescaped. Enforced for help by `test_literal_brackets_survive_markup`. Strings that are not rendered as markup (e.g. CLI `--help` text) must not be escaped.
+- **2026-12-06 — Ask before writing ambiguous backlog items.** Batch clarifying questions; recording a guessed reading costs a round trip later.
+- **2026-12-06 — Environment setup.** Bare `python` may not exist; use `uv sync --all-extras` then `.venv/bin/python -m pytest`. `uv sync` can rewrite `uv.lock` — revert it unless a dependency change is intended.
+- **2026-12-06 — Pilot tests that set `app._current_view` directly** need `await pilot.pause()` *before* the assignment (the app must finish mounting), then `app._refresh_list()` and another pause.
+- **2026-12-06 — Changing a smart view's ordering touches inserts too.** Today ordering lives in `today_tasks()`; `insert_task_after/before` and `move_today_block` must use the same rank (`_today_rank`) or `o`/`O` and `J`/`K` disagree.
+
 ## Key Files Reference
 
 | File | Purpose |
@@ -520,6 +533,7 @@ GitHub Actions will automatically build the wheel and publish the release once t
 | `gtd_tui/app.py` | Application state, event loop |
 | `gtd_tui/config.py` | `config.toml` loading; `save_default_config()` — add new options with comments |
 | `gtd_tui/storage/rotating_backup.py` | Throttled rotating copies of `data.json` (or encrypted blob) |
+| `gtd_tui/i18n/locales/*.json` | UI strings incl. `help_text` (`:help` source of truth); keep all locales in sync |
 | `gtd_tui/text/processing.py` | Spell check and capitalization for submitted text |
 | `gtd_tui/ui.py` | All TUI rendering logic |
 | `scripts/pre_push_check.py` | Full pytest + black + ruff + mypy before push (see Pre-push checklist) |
